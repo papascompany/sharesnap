@@ -138,7 +138,7 @@
 7. **결과 PDF 회수**(⚠️) — `/files/{id}/download/external`(`X-API-Key`) → `pdfs` 버킷 upsert → `pdf_path` 저장. 구 `/files/:id/download` 경로는 2026-05-03 폐기, `/external`만 사용.
 
 **postMessage 임베드 호스트**(⚠️):
-- `useStorigeEmbed`: `e.origin===편집기 origin` + `msg.source==='storige-editor'` **이중 검증**. `editor.ready/save/complete/cancel/needAuth/error` 분기. complete는 `parseEditorResult` 안전파싱(sessionId 필수).
+- `useStorigeEmbed`: `e.origin===편집기 origin` + `msg.source==='storige-editor'` **이중 검증**. `editor.ready/save/saved/complete/cancel/needAuth/error` 분기. complete는 `parseEditorResult` 안전파싱(sessionId 필수). saved(saveNow 역명령 ack)는 `parseSavedAck`로 파싱 후 **ok 분기 필수** — `ok:false, error:'EDITOR_BUSY'`(편집기 초기화/재초기화·고객 셀프 복원 직후 저장 거부, Storige 2026-08-24 변경 안내 §2)면 1~3초 후 재시도 또는 이탈 플로우 그대로 진행(직전 자동저장본은 서버에 안전). 현재 ShareSnap은 `saveNow` 미발신이라 런타임 영향 0 — 향후 사용 대비 계약만 선반영.
 - 호스트→편집기: `source:'storige-host'` 엔벨로프 + targetOrigin 고정(`'*'` 금지). `buildEmbedUrl`은 `parentOrigin` 필수 부착(미전달 시 편집기가 `'*'` 발신 — 보안 금지).
 - `StorigeEditorHost`: iframe `allow='clipboard-write'`(sandbox 속성 없음), ready까지 스켈레톤, error 재시도(리마운트), 편집중 닫기 확인 다이얼로그.
 - 근거: `useStorigeEmbed.ts:36`, `StorigeEditorHost.tsx:44`, `storigeClient.ts:164,11-21`, `editor/types.ts:62`.

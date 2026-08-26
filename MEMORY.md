@@ -177,6 +177,11 @@
 - **공통 함정 재확인**: 신규 테이블·컬럼·RPC는 **수동 database.ts에 타입을 추가해야 tsc 통과**(profiles Row/Insert/Update, tracking 6곳, Functions 2종). 부분 컬럼 select에는 `Pick<Row, ...>`로 좁힌 타입을 쓸 것(전체 Row 요구 시 타입 에러).
 - **마이그015 운영 적용 필요**: profiles+트리거+백필+RLS, tracking 컬럼, 공동주문 RPC 2종. 미적용 시 프로필 표시는 폴백, 공동주문 목록은 빈 배열(코드는 graceful).
 
+### ADR-018 (2026-08-26): Storige 2026-08-24 연동 변경 안내 반영 — editor.saved ok 분기 선반영
+- **배경**: Storige 운영 공지(2026-08-23 프로덕션 반영, 무중단) 3건 — ① `saveNow` 역명령 응답 `editor.saved`가 편집기 초기화/재초기화 중(진입 로딩·고객 셀프 복원 직후)엔 `{ok:false, error:'EDITOR_BUSY'}`로 저장 거부 가능 ② 세션 API 테넌트 격리 전 라우트 확장(siteId 대조 — ShareSnap은 단일 Site라 무영향, 재편집 404·빈 보관함 시 JWT 발급 키 Site↔세션 생성 Site 일치부터 확인) ③ 편집기 내 고객 셀프 복원 "변경 이력 → 여기로 복원" 신규(파트너측 변경 없음).
+- **조치(런칭 전 선반영)**: ShareSnap은 `saveNow`를 아직 발신하지 않아 런타임 영향 0이지만, 공지 권고대로 수신 계약에 미리 반영 — `editor/types.ts`에 `editor.saved` 이벤트 + `StorigeSavedAck{requestId?,ok,error?}`, `storigeClient.ts`에 `parseSavedAck` 안전파서 + `EDITOR_BUSY` 상수, `useStorigeEmbed`에 `onSaved` 콜백(케이스 분기). 향후 `saveNow` 사용 시 **ack.ok 분기 필수**: EDITOR_BUSY면 1~3초 후 재시도 또는 이탈 플로우 그대로 진행(직전 자동저장본은 서버에 안전).
+- **정본**: Storige 레포 `docs/PLATFORM_INTEGRATION_GUIDE.md` §3.2 표 하단·§1.5·§3.6 체크리스트. ShareSnap측 요약은 `docs/integration-inventory.md` §2.2 postMessage 절.
+
 ### ADR-010: 디자인 시스템 — "추억을 모아 빛나게"
 - **결정일**: 2026-05-16 (상세: docs/design-system.md — 시각 결정의 단일 소스)
 - **결정**: Primary 선셋 코랄 oklch(0.655 0.19 32) + 앰버 그라데이션, 웜 뉴트럴, 다크모드=시네마 모드(웜 니어블랙, 사진 뷰어는 순수 블랙), Pretendard Variable(dynamic-subset CDN), radius 0.75rem, 모바일 CTA h-12

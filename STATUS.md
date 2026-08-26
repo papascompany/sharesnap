@@ -8,8 +8,8 @@
 ```
 CURRENT_PHASE    : 감사 후속 스프린트4 완료·배포(세션 #15) — profiles 작성자 표시·배송추적·인화 상세·공동주문·PWA 유도 라이브. **감사(docs/service-flow-audit.md) 지적 40건의 코드 항목 전부 소진**. 남은 것은 운영자 외부작업뿐(카카오·SMTP·마이그013~015·사업자실값·토스키).
 PROGRESS         : Phase 1~4 + 상업화 스파인 + 주문 UX + 스프린트1~4(퍼널가드·법적게이트·성장/운영안전·정체성/공동주문) / 전체 ~92% (코드 기준). 잔여는 외부 설정·실 E2E
-LAST_SESSION     : 2026-07-11 (세션 #15, 스프린트4 카카오 가동 후 항목 4종 구현·배포)
-LAST_ACTION      : 스프린트4(코드) — ①profiles: 마이그015 테이블+auth 트리거+백필+RLS(같은 방 멤버만)+profileService/useProfiles → 채팅·뷰어·코멘트·방설정에 닉네임/아바타 ②배송추적: tracking 컬럼+admin 송장 입력+tracking.ts 택배사 5종 조회링크+주문 상세 '배송 조회' ③/print/[id] 인화 상세 신설(타임라인·항목·결제·배송) ④공동주문: RPC 2종(list_room_photobooks·clone_photobook_order)+/rooms/[id]/photobooks 허브 '나도 주문하기' ⑤InstallPrompt(외부=beforeinstallprompt, 인앱=openExternalBrowser+URL복사 폴백, 14일 dismiss). 4커밋(48bf1db·78bb65c·1223fbc·3756515). tsc0/lint0/build(32p). 라이브: /rooms/abc/photobooks·/print/abc next 307.
+LAST_SESSION     : 2026-08-26 (세션 #16, Storige 2026-08-24 연동 변경 안내 반영 — editor.saved ok 분기 선반영)
+LAST_ACTION      : Storige 2026-08-24 연동 변경 안내 반영(ADR-018) — 영향 조사(saveNow 미발신·단일 Site → 런타임 영향 0) 후 공지 §2 권고대로 수신 계약 선반영: `editor.saved`+`StorigeSavedAck` 타입, `parseSavedAck`+`EDITOR_BUSY` 상수, `useStorigeEmbed.onSaved` 콜백(향후 saveNow 사용 시 ack.ok 분기 필수 — EDITOR_BUSY면 1~3초 후 재시도 또는 이탈 진행). tsc0/lint0/build 통과. (직전 #15: 스프린트4 profiles·배송추적·/print/[id]·공동주문·InstallPrompt, 4커밋 48bf1db·78bb65c·1223fbc·3756515)
 BUILD_STATUS     : ✅ 로컬 build(32p) + `vercel --prod` 배포 완료 (2026-07-11 #15, sharesnap-three.vercel.app READY, 최신 3756515). main 0/0.
 BLOCKED_BY       : ⚠외부 작업만 남음(코드 완료) — ① **카카오 로그인 활성화**: 콘솔 8단계(audit §2.2) 후 Vercel env `NEXT_PUBLIC_KAKAO_LOGIN_ENABLED=true`+`NEXT_PUBLIC_KAKAO_JS_KEY`+재배포. ② **Supabase D0**: Magic Link 템플릿→`/auth/confirm` 교체 + 커스텀 SMTP. ③ **마이그013+014+015 운영 SQL 적용 완료(사용자 확인, 검증쿼리 12/12 ok)** — 단 ⚠**PostgREST 스키마 캐시 미갱신 상태**: 앱 REST가 profiles/reports/tracking/RPC를 404/400 응답(브라우저 실측). `NOTIFY pgrst, 'reload schema'`로 리로드 안 됨 → **SQL Editor에서 NOTIFY 재실행 또는 대시보드 Project Restart 필요**. 초록불(200) 전까지 프로필·신고·공동주문·배송추적 앱 미작동. 이후 고아 썸네일 정리(선택). ④ **결제 개시 3종 게이트**: (a)businessInfo.ts 사업자 실값+법무 검토 (b)env `PRICING_CONFIRMED=true` (c)토스 키+webhook. ⑤ 포토북 파이프라인 트랙A. ⑥ Realtime publication.
 ```
@@ -242,6 +242,7 @@ env(12+)          : SUPABASE URL/anon/service_role, APP_URL, STORIGE API_URL/KEY
 | 2026-07-11 | #11 | 플로우 감사 | 비즈니스 로직·서비스 플로우 전면 검증(멀티에이전트: 사실 4트랙+5렌즈 비평+40건 전건 적대검증, API 오류/세션리밋 2회 재개로 완주) → docs/service-flow-audit.md. 결론: 설계방향 유효(스냅스 공동포토북 2026-02 런칭=시장 검증), 치명 결함=인앱 로그인 0개·매직링크 템플릿 미매핑·법적 페이지 부재·삭제 썸네일 잔존. 카카오 활성화 허들 소멸 확인(개인 개발자 당일 자가전환). 로드맵 D0/D1/스프린트1~3 확정. 코드 변경 0 | ✅ | ~80m |
 | 2026-07-03 | #10 | 주문 UX 3종 | ①채팅 사진 실시간 삭제 반영 — messages UPDATE Realtime 구독(FK SET NULL)+markPhotoDeleted 낙관적 반영+PhotoMessage 리셋 패턴+remove 성공여부 반환 ②갤러리 헤더 인화 진입점(Printer→/print/new?room=, 사진 있을 때만) ③포토북 주문 상세 /photobooks/[id](요약·paid→delivered 타임라인·payments 결제정보·배송지·상태별 액션)+목록 카드 탭→상세. tsc0/lint0/build(37 routes), 3커밋(b32d298·63b56d9·40763a9) push, vercel --prod READY(빌드 로그 라우트 확인) | ✅ | ~25m |
 | 2026-06-23 | #7 | 루트 랜딩페이지 | 디자인 워크플로우(3컨셉 병렬→심사·합성 블루프린트)로 인스타 타깃 CTA 최적화 랜딩 구축. 라우팅: (main)/page.tsx(→/rooms) 제거+app/page.tsx 공개 랜딩(서버 getUser CTA 분기). 섹션: 히어로(선셋+폴라로이드)·감정훅·3단계·가치벤토·소셜콜라주(bento)·포토북 3D목업·바이럴(카톡 초대 목업)·FAQ·파이널CTA·푸터+스크롤인지 스티키CTA. 디자인토큰만(bg-sunset·코랄칩·글래스·다크), 카카오옐로 격리, 사진은 chart 그라데이션(가짜지표 0). next build 성공, 배포 Ready, 라이브 라이트/다크 캡처 검증(commit 0008d57) | ✅ | ~70m |
+| 2026-08-26 | #16 | Storige 안내 반영 | Storige 2026-08-24 연동 변경 안내 대응(ADR-018) — 영향 조사: `saveNow` 발신처 없음(타입만 정의)→런타임 영향 0, 테넌트 격리(단일 Site)·셀프 복원은 무영향 확인. 공지 §2 권고대로 수신 계약 선반영: types에 `editor.saved`+`StorigeSavedAck`, storigeClient에 `parseSavedAck`+`EDITOR_BUSY` 상수, useStorigeEmbed에 `onSaved` 콜백(ok 분기 가이드 주석). integration-inventory §2.2·MEMORY ADR-018 기록. tsc0/lint0/build 통과 | ✅ | ~15m |
 
 ---
 
@@ -258,8 +259,8 @@ env(12+)          : SUPABASE URL/anon/service_role, APP_URL, STORIGE API_URL/KEY
 ## 빌드/테스트 상태
 
 ```
-TypeScript   : ✅ tsc --noEmit pass (세션 #15, database.ts profiles·tracking·RPC 타입 추가)
-ESLint       : ✅ 0 에러 0 경고 (세션 #15)
+TypeScript   : ✅ tsc --noEmit pass (세션 #16, editor.saved/StorigeSavedAck 계약 추가)
+ESLint       : ✅ 0 에러 0 경고 (세션 #16)
 Build        : ✅ 로컬 next build 성공 (2026-07-11 #15, 32 pages) + vercel --prod READY(3756515)
 Unit Test    : N/A (Phase 7)
 E2E Test     : ✅ 스프린트4 라이브 검증 — /rooms/[id]/photobooks·/print/[id] next 307, 랜딩·약관·로그인 회귀 없음. profiles·공동주문·배송추적 실동작은 마이그015 운영 적용 후. 결제 실 E2E는 PRICING_CONFIRMED+토스키 후
