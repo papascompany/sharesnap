@@ -5,7 +5,13 @@
 // sessionId를 반환 → /embed?sessionId= 로 진입한다. 사진 UI는 편집기(Storige) 측이 노출.
 // 주의: STORIGE_API_KEY는 서버 전용 — 브라우저는 /api/storige/session(서버 어댑터)만 호출한다.
 
-import type { StorigeEditorResult } from "@/modules/editor/types";
+import type {
+  StorigeEditorResult,
+  StorigeSavedAck,
+} from "@/modules/editor/types";
+
+/** editor.saved ok:false 사유 — 편집기 초기화/재초기화 중 저장 거부 (안내 §2) */
+export const EDITOR_BUSY = "EDITOR_BUSY" as const;
 
 // 공통 계약: NEXT_PUBLIC_STORIGE_EDITOR_URL 기본값 폴백
 const DEFAULT_EDITOR_URL = "https://editor.papascompany.co.kr";
@@ -181,6 +187,22 @@ export function buildEmbedUrl(params: BuildEmbedUrlParams): string {
   url.searchParams.set("parentOrigin", window.location.origin);
 
   return url.toString();
+}
+
+/**
+ * editor.saved payload → StorigeSavedAck 안전 파싱.
+ * ok(boolean)가 없으면 유효하지 않은 ack로 간주하고 null 반환.
+ */
+export function parseSavedAck(payload: unknown): StorigeSavedAck | null {
+  if (!payload || typeof payload !== "object") return null;
+  const p = payload as Record<string, unknown>;
+  if (typeof p.ok !== "boolean") return null;
+
+  return {
+    ok: p.ok,
+    requestId: typeof p.requestId === "string" ? p.requestId : undefined,
+    error: typeof p.error === "string" ? p.error : undefined,
+  };
 }
 
 /**

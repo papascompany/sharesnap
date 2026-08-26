@@ -46,9 +46,11 @@ export interface EditorCanvasOptions {
 // ─────────────────────────────────────────────────────────────
 
 // 편집기 → 호스트 이벤트 종류
+// editor.saved: saveNow 역명령에 대한 응답(ack) — Storige 2026-08-24 변경 안내 §2
 export type StorigeEditorEvent =
   | "editor.ready"
   | "editor.save"
+  | "editor.saved"
   | "editor.complete"
   | "editor.cancel"
   | "editor.needAuth"
@@ -65,6 +67,17 @@ export interface StorigeEnvelope<TPayload = unknown> {
   event: StorigeEditorEvent | StorigeHostCommand;
   payload?: TPayload;
   timestamp: number;
+}
+
+// editor.saved payload — saveNow 역명령 응답(ack)
+// 편집기 초기화/재초기화 중(진입 로딩, 고객 셀프 복원 직후)에는 저장이 거부되며
+// ok:false, error:'EDITOR_BUSY'로 응답한다 — 직전 자동저장본은 서버에 안전.
+// 수신부는 반드시 ok를 분기: EDITOR_BUSY면 1~3초 후 재시도하거나 이탈 플로우를 그대로 진행.
+export interface StorigeSavedAck {
+  requestId?: string;
+  ok: boolean;
+  /** ok:false일 때의 사유 코드 (예: EDITOR_BUSY) */
+  error?: string;
 }
 
 // editor.complete payload — 주문에 영속화할 편집 결과

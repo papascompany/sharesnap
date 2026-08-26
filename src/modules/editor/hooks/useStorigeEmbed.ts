@@ -8,16 +8,24 @@ import { useCallback, useEffect, useRef } from "react";
 import {
   getStorigeEditorOrigin,
   parseEditorResult,
+  parseSavedAck,
 } from "@/modules/editor/services/storigeClient";
 import type {
   StorigeEditorResult,
   StorigeEnvelope,
   StorigeHostCommand,
+  StorigeSavedAck,
 } from "@/modules/editor/types";
 
 export interface UseStorigeEmbedOptions {
   onReady?: () => void;
   onSave?: (payload: unknown) => void;
+  /**
+   * saveNow 역명령 응답(editor.saved) — 반드시 ack.ok를 분기할 것.
+   * ok:false + error:'EDITOR_BUSY'(편집기 초기화/재초기화 중 저장 거부)면
+   * 1~3초 후 재시도하거나 이탈 플로우를 그대로 진행한다. 직전 자동저장본은 서버에 안전.
+   */
+  onSaved?: (ack: StorigeSavedAck) => void;
   onComplete?: (result: StorigeEditorResult) => void;
   onCancel?: () => void;
   onNeedAuth?: () => void;
@@ -63,6 +71,12 @@ export function useStorigeEmbed(
         case "editor.save":
           callbacks.onSave?.(msg.payload);
           break;
+        case "editor.saved": {
+          // saveNow ack — ok:false(EDITOR_BUSY 등) 분기는 onSaved 구현측 책임
+          const ack = parseSavedAck(msg.payload);
+          if (ack) callbacks.onSaved?.(ack);
+          break;
+        }
         case "editor.complete": {
           // payload를 안전 파싱 — sessionId가 없으면 에러로 처리
           const result = parseEditorResult(msg.payload);
