@@ -1,14 +1,17 @@
 # CLAUDE.md — ShareSnap 프로젝트 마스터 지시 파일
 
-> **이 파일은 Claude Code가 매 세션 시작 시 자동으로 읽는 최상위 지시 파일입니다.**
+@AGENTS.md
+
 > 반드시 STATUS.md를 먼저 읽고 현재 진행 상황을 파악한 후 작업을 시작하세요.
 
 ## 프로젝트 개요
 
 - **서비스명**: ShareSnap (사진 공유 & 포토북 서비스)
 - **설명**: 여행/모임 참여자들이 사진을 공유방에 업로드하고, 포토북 자동편집 → PDF 생성 → 주문까지 연결되는 E2E 플랫폼
-- **기술스택**: Next.js 16 (App Router, Turbopack, proxy 컨벤션) + TypeScript + React 19 + Supabase + Fabric.js 6 + Tailwind CSS v4 + shadcn/ui (sonner)
+- **기술스택**: Next.js 16 (App Router, Turbopack, proxy 컨벤션) + TypeScript + React 19 + Supabase + Tailwind CSS v4 + shadcn/ui (sonner)
+- **편집기**: 자사 Storige(editor.papascompany.co.kr)를 iframe `/embed` + postMessage v1로 임베드 — 자체 Fabric 편집기 폐기(fabric 미설치). 경위는 `MEMORY.md` ADR-011
 - **배포**: Vercel + Supabase / 모바일: PWA → Android TWA(Play Store) → iOS Capacitor(App Store) — `docs/mobile-deployment.md` 참조
+- **운영 좌표**: Vercel `sharesnap-three.vercel.app`(GitHub `papascompany/sharesnap`) · Supabase `rtnfltwmnizkjrrgjudk` — Vercel 은 GitHub `papascompany/sharesnap` 과 연결돼 있어 **main push 가 곧 Production 배포**다(2026-11-21 971dbec 등 vercel[bot] Production 배포 기록). push·`vercel --prod` 는 오너 지시가 있을 때만. env 변경 후 반드시 재배포해야 반영(NEXT_PUBLIC은 빌드 인라인) (`MEMORY.md` ADR-012, 셋업 절차 `docs/production-setup.md`)
 - **인증**: 카카오 로그인 (Supabase Auth OAuth) + Magic Link (카카오 인앱 브라우저에서는 카카오 로그인만 노출)
 - **형태**: PWA (모바일 홈 화면 설치 지원, safe-area/viewport-fit=cover 대응)
 - **디자인**: "추억을 모아 빛나게" — 선셋 코랄 + 앰버, 시네마 다크모드, Pretendard — `docs/design-system.md`가 단일 소스
@@ -27,15 +30,8 @@
 
 ## 절대 규칙 (위반 시 빌드 실패)
 
-### 1. Fabric.js SSR 방지
-```tsx
-// ❌ 절대 금지 — 빌드 에러 발생
-import { Canvas } from 'fabric';
-
-// ✅ 반드시 이렇게
-import dynamic from 'next/dynamic';
-const FabricCanvas = dynamic(() => import('./FabricCanvas'), { ssr: false });
-```
+### 1. Storige 편집기 데이터
+- **주의**: Storige는 Fabric 5.5.2 + 커스텀속성 — fabric_data 직저장 금지, storige_session_id 참조 모델. dpiConverter 300dpi 좌표계와 혼용 금지 (`MEMORY.md` ADR-011)
 
 ### 2. 모듈 구조 준수
 ```
@@ -49,17 +45,15 @@ src/modules/{모듈명}/
 
 ### 3. DPI 변환 — 단일 소스 사용
 ```typescript
-// 항상 src/modules/editor/utils/dpiConverter.ts만 사용
+// 자체 300dpi 변환이 필요할 때만 src/modules/editor/utils/dpiConverter.ts 사용 — Storige canvasData(autoLayout.ts, 150dpi 표시 해상도)에는 쓰지 않는다(규칙 1)
 // A4=2480×3508px, A5=1748×2480px, 210×210=2480×2480px (300dpi)
 ```
 
 ### 4. Supabase 규칙
-- RLS(Row Level Security) 반드시 활성화
 - Storage 버킷: `photos`, `thumbnails`, `resources`, `pdfs`
 - Realtime Channel 네이밍: `room:{roomId}`
 
 ### 5. 코딩 규칙
-- TypeScript `strict: true`
 - 함수형 컴포넌트 + React Hooks only
 - 비즈니스 로직은 services/ 레이어에 분리 (컴포넌트에 직접 작성 금지)
 - 에러 핸들링: try-catch + toast 알림 필수
@@ -81,20 +75,12 @@ chore: 설정/도구 변경
 # 매 태스크 완료 후 반드시 실행
 npx tsc --noEmit          # 타입 검사
 npm run lint              # 린트 검사
-npm run build             # 빌드 검사 (Fabric.js SSR 에러 여기서 발견)
+npm run build             # 빌드 검사
 ```
 
-## Phase 구조 요약
+## Phase 구조
 
-| Phase | 모듈 | 핵심 산출물 | 예상 기간 |
-|-------|------|------------|-----------|
-| 1 | M0+M1 | 프로젝트 셋업, 인증, DB 스키마 | 2-3일 |
-| 2 | M2+M3 | 공유방 CRUD, 실시간 채팅 | 3-4일 |
-| 3 | M4 | 사진 업로드, 갤러리, 코멘트 | 3-4일 |
-| 4 | M5 | Fabric.js 편집기 (표지/내지) | 5-7일 |
-| 5 | M6+M8 | 포토북 자동편집, PDF 생성 | 5-7일 |
-| 6 | M7+M9 | 인화/포토북 주문, 관리자 | 3-4일 |
-| 7 | 통합 | E2E 테스트, 배포 | 2-3일 |
+Phase별 모듈·태스크·완료 조건은 `ORCHESTRATION.md`, 현재 위치는 `STATUS.md`의 `CURRENT_PHASE`가 정본이다(Phase 4 편집기는 ADR-011로 Storige 연동으로 대체됐다).
 
 ## 참조 문서
 
@@ -106,5 +92,7 @@ npm run build             # 빌드 검사 (Fabric.js SSR 에러 여기서 발견
 - `docs/ux-flows.md` — 카카오톡 참여·공유 퍼널 설계 (초대→참여→재방문 루프) ⭐ Phase 3+
 - `docs/design-system.md` — 디자인 토큰/타이포/모션/화면별 스펙 (시각 결정의 단일 소스) ⭐ Phase 3+
 - `docs/mobile-deployment.md` — PWA/Android TWA/iOS Capacitor 배포 전략 ⭐ Phase 3+
+- `docs/integration-inventory.md` — 외부 연동 인벤토리 · `docs/service-flow-audit.md` — 서비스 플로우 감사 · `docs/refund-runbook.md` — 결제 취소·환불 절차
+- `docs/storige-templateset-registration.md`·`docs/storige-integration-assessment.md` — Storige 템플릿셋·연동 평가
 
 > 같은 파일에 대해 문서 간 지침이 충돌하면: 시각/접근성은 `design-system.md`, 인프라/메타는 `mobile-deployment.md`, 퍼널/플로우는 `ux-flows.md`가 우선.
